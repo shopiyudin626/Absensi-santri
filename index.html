@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Absensi Malam Santri Putra</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f0f2f5; margin: 0; padding: 16px; color: #1c1e21; }
+    .container { max-width: 500px; margin: auto; background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; font-size: 18px; color: #075e54; text-align: center; }
+    .date-box { text-align: center; font-size: 14px; color: #555; margin-bottom: 16px; font-weight: 600; }
+    .kelas-title { background: #e9f5f3; color: #075e54; padding: 6px 10px; border-radius: 6px; font-weight: bold; margin: 14px 0 8px; font-size: 14px; }
+    .santri-item { display: flex; flex-direction: column; padding: 10px 0; border-bottom: 1px solid #eee; gap: 6px; }
+    .santri-top { display: flex; justify-content: space-between; align-items: center; }
+    .santri-name { font-weight: 600; font-size: 15px; }
+    .btn-group { display: flex; gap: 4px; }
+    .status-btn { border: 1px solid #ccc; background: #f9f9f9; padding: 5px 9px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; }
+    .status-btn.active-hadir { background: #25d366; color: white; border-color: #25d366; }
+    .status-btn.active-izin { background: #f39c12; color: white; border-color: #f39c12; }
+    .status-btn.active-sakit { background: #e74c3c; color: white; border-color: #e74c3c; }
+    .ket-input { width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; display: none; }
+    .ket-input.show { display: block; }
+    .extra-box { margin-top: 16px; }
+    textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; resize: vertical; }
+    .send-btn { width: 100%; background: #075e54; color: white; border: none; padding: 14px; font-size: 16px; font-weight: bold; border-radius: 8px; margin-top: 16px; cursor: pointer; }
+    .send-btn:active { background: #05463f; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>📌 ABSENSI MALAM SANTRI PUTRA</h2>
+  <div class="date-box" id="tanggalDisplay"></div>
+
+  <div id="daftarSantri"></div>
+
+  <div class="extra-box">
+    <label style="font-weight: 600; font-size: 14px;">📝 Keterangan Lainnya (Opsional):</label>
+    <textarea id="ketLainnya" rows="3" placeholder="Contoh: Sofian (belum kembali ke sekolah)
+Pisahkan baris baru jika lebih dari satu..."></textarea>
+  </div>
+
+  <button class="send-btn" onclick="kirimWA()">📤 Kirim Laporan ke WhatsApp</button>
+</div>
+
+<script>
+  // DATA SANTRI (Silakan ganti sesuai nama asli santri per kelas)
+  const dataSantri = [
+    // Kelas 7 (16 santri)
+    { nama: "Ahmad Fauzi", kelas: 7 }, { nama: "Budi Santoso", kelas: 7 },
+    { nama: "Cahyo Nugroho", kelas: 7 }, { nama: "Dani Setiawan", kelas: 7 },
+    { nama: "Eko Prasetyo", kelas: 7 }, { nama: "Fajar Hidayat", kelas: 7 },
+    { nama: "Galih Pratama", kelas: 7 }, { nama: "Hendra Wijaya", kelas: 7 },
+    { nama: "Ilham Ramadhan", kelas: 7 }, { nama: "Joko Susilo", kelas: 7 },
+    { nama: "Kurniawan", kelas: 7 }, { nama: "Lukman Hakim", kelas: 7 },
+    { nama: "M. Rizki", kelas: 7 }, { nama: "Nanda Putra", kelas: 7 },
+    { nama: "Oki Saputra", kelas: 7 }, { nama: "Pandu Winata", kelas: 7 },
+    // Kelas 8 (6 santri)
+    { nama: "Sofian", kelas: 8 }, { nama: "Rafi Ahmad", kelas: 8 },
+    { nama: "Sandiaga", kelas: 8 }, { nama: "Taufik Hidayat", kelas: 8 },
+    { nama: "Umar Bakri", kelas: 8 }, { nama: "Wahyu Saputra", kelas: 8 }
+    // Jika ada kelas 9, tinggal tambahkan format { nama: "Nama", kelas: 9 }
+  ];
+
+  // State default semua santri: 'Hadir'
+  const statusAbsen = dataSantri.map(() => ({ status: 'Hadir', ket: '' }));
+
+  // Format Tanggal Indonesia
+  const opsiTanggal = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+  const tanggalTeks = new Date().toLocaleDateString('id-ID', opsiTanggal);
+  document.getElementById('tanggalDisplay').innerText = "📅 " + tanggalTeks;
+
+  function renderList() {
+    const container = document.getElementById('daftarSantri');
+    container.innerHTML = '';
+
+    [7, 8, 9].forEach(kls => {
+      const listKelas = dataSantri
+        .map((s, idx) => ({ ...s, idx }))
+        .filter(s => s.kelas === kls);
+
+      if (listKelas.length > 0) {
+        const title = document.createElement('div');
+        title.className = 'kelas-title';
+        title.innerText = `Kelas ${kls} (${listKelas.length} Santri)`;
+        container.appendChild(title);
+
+        listKelas.forEach(s => {
+          const st = statusAbsen[s.idx].status;
+          const item = document.createElement('div');
+          item.className = 'santri-item';
+          item.innerHTML = `
+            <div class="santri-top">
+              <span class="santri-name">${s.nama}</span>
+              <div class="btn-group">
+                <button class="status-btn ${st === 'Hadir' ? 'active-hadir' : ''}" onclick="setStatus(${s.idx}, 'Hadir')">Pondok</button>
+                <button class="status-btn ${st === 'Izin' ? 'active-izin' : ''}" onclick="setStatus(${s.idx}, 'Izin')">Pulang/Izin</button>
+                <button class="status-btn ${st === 'Sakit' ? 'active-sakit' : ''}" onclick="setStatus(${s.idx}, 'Sakit')">Sakit</button>
+              </div>
+            </div>
+            <input type="text" class="ket-input ${st !== 'Hadir' ? 'show' : ''}" 
+              placeholder="Alasan / keterangan untuk ${s.nama} (opsional)..." 
+              value="${statusAbsen[s.idx].ket}"
+              oninput="statusAbsen[${s.idx}].ket = this.value">
+          `;
+          container.appendChild(item);
+        });
+      }
+    });
+  }
+
+  function setStatus(idx, status) {
+    statusAbsen[idx].status = status;
+    if (status === 'Hadir') statusAbsen[idx].ket = '';
+    renderList();
+  }
+
+  function kirimWA() {
+    const total = dataSantri.length;
+    const k7 = dataSantri.filter(s => s.kelas === 7).length || '-';
+    const k8 = dataSantri.filter(s => s.kelas === 8).length || '-';
+    const k9 = dataSantri.filter(s => s.kelas === 9).length || '-';
+
+    let jmlPondok = 0;
+    let jmlIzin = 0;
+    let listSakit = [];
+    let listKet = [];
+
+    dataSantri.forEach((s, i) => {
+      const st = statusAbsen[i].status;
+      const ket = statusAbsen[i].ket.trim();
+
+      if (st === 'Hadir') {
+        jmlPondok++;
+      } else if (st === 'Izin') {
+        jmlIzin++;
+        if (ket) listKet.push(`- ${s.nama} (${ket})`);
+      } else if (st === 'Sakit') {
+        jmlPondok++; // Santri sakit tetap dihitung berada di pondok (sesuaikan jika beda)
+        listSakit.push(ket ? `- ${s.nama} (${ket})` : `- ${s.nama}`);
+      }
+    });
+
+    // Gabungkan keterangan tambahan manual
+    const ketManual = document.getElementById('ketLainnya').value.trim();
+    if (ketManual) {
+      ketManual.split('\n').forEach(baris => {
+        if (baris.trim()) listKet.push(`- ${baris.trim()}`);
+      });
+    }
+
+    const teksSakit = listSakit.length > 0 ? listSakit.join('\n') : '- -';
+    const teksKet = listKet.length > 0 ? listKet.join('\n') : '- -';
+
+    const pesan = `📌 *ABSENSI MALAM SANTRI PUTRA MTs CAHAYA* 📝
+
+📅 Hari/Tanggal: ${tanggalTeks}
+
+Assalamu’alaikum warahmatullahi wabarakatuh.
+
+Berikut laporan absensi santri malam ini:
+
+👥 Jumlah Total Santri : ${total} santri
+- kelas 7= ${k7} santri 
+- kelas 8= ${k8} santri 
+- kelas 9= ${k9} santri 
+
+🏠 Santri di Pondok : ${jmlPondok} santri
+🏡 Santri Pulang/Izin : ${jmlIzin}
+
+Santri sakit : 
+${teksSakit}
+
+📝 Keterangan Lainnya :
+${teksKet}
+
+Demikian laporan absensi malam ini. Mohon menjadi perhatian dan bahan monitoring bersama.
+
+Wassalamu’alaikum warahmatullahi wabarakatuh.`;
+
+    const url = `https://wa.me/?text=${encodeURIComponent(pesan)}`;
+    window.open(url, '_blank');
+  }
+
+  renderList();
+</script>
+</body>
+</html>
